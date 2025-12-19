@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>批量 QR 碼產生器 - 字體可調版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap');
+        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        .qr-card { transition: transform 0.2s; }
+        .qr-card:hover { transform: translateY(-4px); }
+        textarea { resize: none; }
+        
+        /* 自定義滑桿樣式 */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]:focus {
+            outline: none;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #e2e8f0;
+            border-radius: 3px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #4f46e5;
+            cursor: pointer;
+            -webkit-appearance: none;
+            margin-top: -6px;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen pb-20">
+
+    <nav class="bg-white border-b border-slate-200 py-4 px-6 sticky top-0 z-10 shadow-sm">
+        <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="bg-indigo-600 p-1.5 rounded-lg">
+                    <i data-lucide="qr-code" class="text-white w-6 h-6"></i>
+                </div>
+                <h1 class="text-xl font-bold text-slate-800 tracking-tight">批量 QR 碼產生器 <span class="text-indigo-600">Pro</span></h1>
+            </div>
+            <div class="text-sm text-slate-500 hidden md:flex items-center gap-4">
+                <span class="flex items-center gap-1"><i data-lucide="type" class="w-4 h-4 text-emerald-500"></i> 字體大小可調</span>
+                <span class="flex items-center gap-1"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500"></i> 序號命名模式</span>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-4 md:p-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- 左側：控制面板 -->
+            <div class="lg:col-span-5 space-y-6">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="grid grid-cols-2 gap-4 mb-6">
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-2 flex items-center gap-1">
+                                <i data-lucide="link-2" class="w-4 h-4"></i> QR 碼內容
+                            </label>
+                            <textarea 
+                                id="inputContent" 
+                                rows="10" 
+                                placeholder="https://google.com&#10;https://apple.com"
+                                class="w-full p-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all text-sm leading-relaxed"
+                            ></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-2 flex items-center gap-1">
+                                <i data-lucide="type" class="w-4 h-4"></i> 底部文字 (標籤)
+                            </label>
+                            <textarea 
+                                id="inputLabels" 
+                                rows="10" 
+                                placeholder="標籤 A&#10;標籤 B"
+                                class="w-full p-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all text-sm leading-relaxed"
+                            ></textarea>
+                        </div>
+                    </div>
+
+                    <div class="space-y-5">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-500 uppercase tracking-wider mb-2">QR 碼解析度</label>
+                                <select id="qrSize" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:border-indigo-500">
+                                    <option value="256">256 x 256 px</option>
+                                    <option value="512" selected>512 x 512 px</option>
+                                    <option value="1024">1024 x 1024 px</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-500 uppercase tracking-wider mb-2 flex justify-between">
+                                    標籤字體大小 <span id="fontVal" class="text-indigo-600 font-bold">8%</span>
+                                </label>
+                                <div class="flex items-center h-10 px-1">
+                                    <input 
+                                        type="range" 
+                                        id="labelFontSizeScale" 
+                                        min="0.04" 
+                                        max="0.16" 
+                                        step="0.01" 
+                                        value="0.08"
+                                        oninput="document.getElementById('fontVal').innerText = Math.round(this.value * 100) + '%'"
+                                    >
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <button 
+                                id="generateBtn"
+                                onclick="generateBatch()" 
+                                class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-95 shadow-lg shadow-indigo-100"
+                            >
+                                <i data-lucide="wand-2" class="w-4 h-4"></i>
+                                開始產生
+                            </button>
+                            
+                            <button 
+                                id="downloadAllBtn"
+                                disabled
+                                onclick="downloadAll()"
+                                class="bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none text-white font-semibold py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-95 shadow-lg shadow-emerald-100"
+                            >
+                                <i data-lucide="archive" class="w-4 h-4"></i>
+                                下載 ZIP
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 flex gap-3 text-white">
+                    <i data-lucide="mouse-pointer-2" class="w-5 h-5 text-indigo-400 shrink-0"></i>
+                    <p class="text-[11px] leading-relaxed opacity-80">
+                        提示：調整字體大小後，請重新點擊「開始產生」以套用新設定。
+                    </p>
+                </div>
+            </div>
+
+            <!-- 右側：預覽區域 -->
+            <div class="lg:col-span-7">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        產生結果 
+                        <span id="countBadge" class="hidden bg-indigo-100 text-indigo-600 text-xs px-2 py-0.5 rounded-full">0</span>
+                    </h2>
+                    <button onclick="clearResults()" class="text-xs text-slate-400 hover:text-red-500 transition-colors flex items-center gap-1">
+                        <i data-lucide="trash-2" class="w-3 h-3"></i> 清空預覽
+                    </button>
+                </div>
+                
+                <div id="previewContainer" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4 min-h-[400px] content-start">
+                    <div id="emptyState" class="col-span-full py-32 flex flex-col items-center justify-center text-slate-300 border-2 border-dashed border-slate-200 rounded-3xl">
+                        <i data-lucide="layout-grid" class="w-12 h-12 mb-4 opacity-20"></i>
+                        <p class="text-sm">輸入內容後點擊開始產生</p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <canvas id="workingCanvas" style="display:none;"></canvas>
+
+    <script>
+        lucide.createIcons();
+
+        let generatedImages = []; 
+
+        async function generateBatch() {
+            const contentText = document.getElementById('inputContent').value.trim();
+            const labelText = document.getElementById('inputLabels').value.trim();
+
+            if (!contentText) {
+                alert('請至少輸入 QR 碼內容');
+                return;
+            }
+
+            const genBtn = document.getElementById('generateBtn');
+            const originalBtnHtml = genBtn.innerHTML;
+            genBtn.disabled = true;
+            genBtn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> 處理中...`;
+            lucide.createIcons();
+
+            const contents = contentText.split('\n');
+            const labels = labelText ? labelText.split('\n') : [];
+            const size = parseInt(document.getElementById('qrSize').value);
+            const fontScale = parseFloat(document.getElementById('labelFontSizeScale').value);
+            
+            clearResults();
+            const emptyState = document.getElementById('emptyState');
+            if (emptyState) emptyState.remove();
+
+            try {
+                for (let i = 0; i < contents.length; i++) {
+                    const content = contents[i].trim();
+                    if (!content) continue;
+
+                    const label = labels[i] ? labels[i].trim() : null;
+                    const dataUrl = await createStyledQR(content, label, size, fontScale);
+                    
+                    const fileName = `QR_${(i + 1).toString().padStart(2, '0')}.png`;
+                    const previewTitle = label || fileName;
+                    displayPreview(dataUrl, previewTitle);
+                    
+                    generatedImages.push({ name: fileName, data: dataUrl });
+                }
+            } catch (err) {
+                console.error("產生失敗:", err);
+                alert("發生錯誤，請檢查輸入內容。");
+            } finally {
+                genBtn.disabled = false;
+                genBtn.innerHTML = originalBtnHtml;
+                lucide.createIcons();
+            }
+
+            const downloadBtn = document.getElementById('downloadAllBtn');
+            const badge = document.getElementById('countBadge');
+            downloadBtn.disabled = generatedImages.length === 0;
+            badge.innerText = generatedImages.length;
+            badge.classList.remove('hidden');
+        }
+
+        async function createStyledQR(content, label, size, fontScale) {
+            return new Promise((resolve, reject) => {
+                const qrCanvas = document.createElement('canvas');
+                QRCode.toCanvas(qrCanvas, content, {
+                    width: size,
+                    margin: 2,
+                    errorCorrectionLevel: 'M',
+                    color: { dark: '#000000', light: '#ffffff' }
+                }, function (error) {
+                    if (error) {
+                        reject(error);
+                        return;
+                    }
+
+                    const canvas = document.getElementById('workingCanvas');
+                    const ctx = canvas.getContext('2d');
+                    
+                    let finalWidth = size;
+                    let finalHeight = size;
+                    const padding = Math.round(size * 0.05);
+                    const fontSize = Math.round(size * fontScale);
+
+                    if (label) {
+                        finalHeight = size + fontSize + (padding * 2.5);
+                    }
+
+                    canvas.width = finalWidth;
+                    canvas.height = finalHeight;
+
+                    ctx.fillStyle = "#FFFFFF";
+                    ctx.fillRect(0, 0, finalWidth, finalHeight);
+                    ctx.drawImage(qrCanvas, 0, 0, size, size);
+
+                    if (label) {
+                        ctx.fillStyle = "#000000";
+                        ctx.font = `600 ${fontSize}px "Inter", "Microsoft JhengHei", sans-serif`;
+                        ctx.textAlign = "center";
+                        ctx.textBaseline = "top";
+                        
+                        let displayLabel = label;
+                        const maxWidth = size - (padding * 2);
+                        if (ctx.measureText(displayLabel).width > maxWidth) {
+                            while (ctx.measureText(displayLabel + "...").width > maxWidth && displayLabel.length > 0) {
+                                displayLabel = displayLabel.substring(0, displayLabel.length - 1);
+                            }
+                            displayLabel += "...";
+                        }
+                        ctx.fillText(displayLabel, finalWidth / 2, size);
+                    }
+                    resolve(canvas.toDataURL("image/png"));
+                });
+            });
+        }
+
+        function displayPreview(dataUrl, title) {
+            const container = document.getElementById('previewContainer');
+            const card = document.createElement('div');
+            card.className = "qr-card bg-white p-2 rounded-xl border border-slate-200 shadow-sm flex flex-col items-center animate-in fade-in zoom-in duration-300";
+            card.innerHTML = `
+                <img src="${dataUrl}" class="w-full aspect-square object-contain mb-2 rounded bg-slate-50" alt="${title}">
+                <span class="text-[9px] text-slate-400 truncate w-full text-center px-1 font-medium">${title}</span>
+            `;
+            container.appendChild(card);
+        }
+
+        async function downloadAll() {
+            if (generatedImages.length === 0) return;
+
+            const zip = new JSZip();
+            const btn = document.getElementById('downloadAllBtn');
+            const originalText = btn.innerHTML;
+            
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> 打包中...`;
+            lucide.createIcons();
+
+            generatedImages.forEach((item) => {
+                const base64Data = item.data.split(',')[1];
+                zip.file(item.name, base64Data, {base64: true});
+            });
+
+            const content = await zip.generateAsync({type: "blob"});
+            saveAs(content, `QR_Batch_${new Date().getTime()}.zip`);
+
+            btn.innerHTML = originalText;
+            lucide.createIcons();
+        }
+
+        function clearResults() {
+            const container = document.getElementById('previewContainer');
+            container.innerHTML = `
+                <div id="emptyState" class="col-span-full py-32 flex flex-col items-center justify-center text-slate-300 border-2 border-dashed border-slate-200 rounded-3xl">
+                    <i data-lucide="layout-grid" class="w-12 h-12 mb-4 opacity-20"></i>
+                    <p class="text-sm">輸入內容後點擊開始產生</p>
+                </div>
+            `;
+            generatedImages = [];
+            document.getElementById('downloadAllBtn').disabled = true;
+            const badge = document.getElementById('countBadge');
+            badge.innerText = '0';
+            badge.classList.add('hidden');
+            lucide.createIcons();
+        }
+    </script>
+</body>
+</html>
